@@ -613,3 +613,49 @@ def hessian_eigenvalues(m: np.ndarray, sigma: float) -> tuple[np.ndarray, np.nda
                        use_gaussian_derivatives=False)
     l1, l2 = hessian_matrix_eigvals(h)
     return (sigma ** 2 * l1).astype(np.float32), (sigma ** 2 * l2).astype(np.float32)
+
+
+# --- DT-CWT como características (plan final; Sadeghzadeh et al., 2010) -----------------------
+
+def _import_dtcwt():
+    """Importa dtcwt 0.14 (Kingsbury; Selesnick, Baraniuk y Kingsbury, 2005) con numpy 2.
+
+    dtcwt 0.14 usa np.asfarray y np.issubsctype, que numpy 2.0 eliminó; se
+    definen con el mismo comportamiento solo si faltan. Se instala con
+    `pip install --no-deps --use-pep517 dtcwt==0.14.0` (declara numpy < 2).
+    """
+    if not hasattr(np, "asfarray"):
+        np.asfarray = lambda a, dtype=np.float64: np.asarray(
+            a, dtype=dtype if np.issubdtype(np.dtype(dtype), np.inexact) else np.float64)
+    if not hasattr(np, "issubsctype"):
+        np.issubsctype = lambda a, b: np.issubdtype(np.result_type(a), b)
+    import dtcwt
+    return dtcwt
+
+
+def dtcwt_maps(m: np.ndarray, nlevels: int) -> list[tuple[int, int, np.ndarray, np.ndarray]]:
+    """Magnitud y fase de la DT-CWT en cada nivel y en sus 6 orientaciones, del tamaño de `m`.
+
+    Como en Sadeghzadeh et al. (2010): los coeficientes complejos de cada
+    subbanda en forma (magnitud, fase), llevados por interpolación a todos los
+    píxeles. La magnitud se interpola en forma bilineal; la fase, interpolando
+    su coseno y su seno (así no salta entre +π y −π) y volviendo al ángulo.
+    `m` tiene que tener el exterior del campo de visión ya rellenado: el paper
+    encontró la mayoría de sus errores junto al borde del campo. Devuelve una
+    lista de (nivel, orientación, magnitud, fase), con niveles de 1 a `nlevels`
+    y orientaciones de 0 a 5 en el orden de dtcwt.
+    """
+    from skimage.transform import resize
+
+    dtcwt = _import_dtcwt()
+    m = np.asarray(m, dtype=np.float64)
+    pyramid = dtcwt.Transform2d().forward(m, nlevels=nlevels)
+    out = []
+    for level, hp in enumerate(pyramid.highpasses, start=1):
+        for k in range(hp.shape[2]):
+            c = hp[:, :, k]
+            up = lambda a: resize(a, m.shape, order=1, preserve_range=True, anti_aliasing=False)
+            mag = up(np.abs(c))
+            phase = np.arctan2(up(np.sin(np.angle(c))), up(np.cos(np.angle(c))))
+            out.append((level, k, mag.astype(np.float32), phase.astype(np.float32)))
+    return out

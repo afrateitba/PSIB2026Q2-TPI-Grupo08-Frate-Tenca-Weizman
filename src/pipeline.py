@@ -124,6 +124,13 @@ def _feature_stream(rgb: np.ndarray, factor: int, texture: bool = False,
                 l1, l2 = hessian_eigenvalues(green, max(sigma_for_width(scale_px(rel, d)), c.ENHANCE_SIGMA_MIN_PX))
                 yield f"hessiano λ1 {w}", l1
                 yield f"hessiano λ2 {w}", l2
+        if "DT-CWT" in extra:
+            from .enhance import dtcwt_maps
+            names = c.DTCWT_FEATURES if wanted is None else [n for n in c.DTCWT_FEATURES if n in wanted]
+            top = max(int(n.split()[1]) for n in names)
+            for lv, k, mag, phase in dtcwt_maps(green, top):
+                yield f"DT-CWT {lv} o{k} magnitud", mag
+                yield f"DT-CWT {lv} o{k} fase", phase
         if texture:
             window = max(3, int(round(scale_px(c.GLCM_WINDOW_REL, d))) | 1)
             for name, m in glcm_texture(quantize(green, c.GLCM_LEVELS, region), c.GLCM_LEVELS, window).items():
@@ -139,10 +146,13 @@ def _wants_lesion(features) -> bool:
 
 
 def _families(features) -> frozenset:
-    """Las familias de config.NEW_FEATURE_FAMILIES que tienen algún mapa en `features`."""
-    from .config import NEW_FEATURE_FAMILIES
+    """Las familias de config.NEW_FEATURE_FAMILIES (y la DT-CWT) que tienen algún mapa en `features`."""
+    from .config import DTCWT_FEATURES, NEW_FEATURE_FAMILIES
 
-    return frozenset(k for k, names in NEW_FEATURE_FAMILIES.items() if any(n in names for n in features))
+    fams = {k for k, names in NEW_FEATURE_FAMILIES.items() if any(n in names for n in features)}
+    if any(n in DTCWT_FEATURES for n in features):
+        fams.add("DT-CWT")
+    return frozenset(fams)
 
 
 def _standardized(m: np.ndarray, region: np.ndarray) -> np.ndarray:

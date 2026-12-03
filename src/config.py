@@ -194,6 +194,12 @@ SEGMENT_FEATURES = SEGMENT_FEATURES + COSFIRE_FEATURES
 # Quedan 13 a 15 mapas por vuelta; Matthews −0,0025 y vasos finos −1,8 puntos, dentro del margen. La lista
 # final sale del ajuste con las 30 imágenes (versión 2) y se guarda con los pesos.
 SEGMENT_FIT = "L1"
+# Plan final: DT-CWT como características (Sadeghzadeh et al., 2010: magnitud y fase de las 6 subbandas en
+# cada nivel). Se calcula sobre el mismo verde preprocesado, a la mitad de resolución. La cantidad de niveles
+# se elige con datos entre 6, 7 y 8 (plan integrado, "Decisiones antes de correr").
+DTCWT_MAX_LEVELS = 8
+DTCWT_FEATURES = [f"DT-CWT {lv} o{k} {part}" for lv in range(1, DTCWT_MAX_LEVELS + 1) for k in range(6)
+                  for part in ("magnitud", "fase")]
 # Etapa 5o (notebooks/05o_v2_liviana.ipynb; desvío de criterio por costo): versión liviana. Sin B-COSFIRE
 # (8 s por foto, no cambia nada), sin aperturas por reconstrucción ni relleno de exudados (7 s; Matthews
 # −0,0019). Tarda 13,4 s por foto (la versión 1, 17,5; la completa, 28,5) y en desarrollo da 0,748.

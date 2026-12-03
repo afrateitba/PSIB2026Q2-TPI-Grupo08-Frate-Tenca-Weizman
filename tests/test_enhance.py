@@ -365,3 +365,20 @@ def test_autovalores_del_hessiano_en_una_linea_clara():
     from src.enhance import hessian_eigenvalues
     l1, l2 = hessian_eigenvalues(_linea_clara(64, ancho=4.0), sigma=2.0)
     assert l2[32, 32] < -0.1 and abs(l1[32, 32]) < 0.05 * abs(l2[32, 32])
+
+
+def test_dtcwt_maps_forma_y_selectividad_de_orientacion():
+    pytest.importorskip("dtcwt")
+    from src.enhance import dtcwt_maps
+    n = 96
+    yy, xx = np.mgrid[:n, :n]
+    horizontal = np.exp(-((yy - 48) ** 2) / 2.0)
+    vertical = horizontal.T
+    maps_h, maps_v = dtcwt_maps(horizontal, 3), dtcwt_maps(vertical, 3)
+    assert len(maps_h) == 3 * 6
+    for level, k, mag, phase in maps_h:
+        assert mag.shape == (n, n) and phase.shape == (n, n)
+        assert mag.min() >= 0 and np.abs(phase).max() <= np.pi + 1e-6
+    def best(maps, level):          # orientación con más energía en el nivel, sobre la línea
+        return int(np.argmax([mag[40:56, 20:76].mean() for lv, k, mag, _ in maps if lv == level]))
+    assert best(maps_h, 1) != best(maps_v, 1)    # una línea horizontal y una vertical encienden subbandas distintas
