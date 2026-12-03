@@ -429,10 +429,19 @@ def choose_value(samples: dict[str, dict], weights: np.ndarray | None, image_ids
     las imágenes de `image_ids` juntas. Con `weights` None el puntaje es el de
     la referencia.
     """
+    image_ids = list(image_ids)
+    return choose_value_scores(_threshold_scores(samples, weights, image_ids), samples, image_ids)
+
+
+def choose_value_scores(scores: dict, samples: dict[str, dict], image_ids) -> float:
+    """choose_value con los puntajes ya calculados en la muestra para el umbral de cada imagen.
+
+    `scores[i]` es el puntaje de los píxeles de samples[i]["x_thr"] según
+    cualquier modelo (por ejemplo, la probabilidad de un Random Forest).
+    """
     from .evaluation import weighted_matthews
 
     image_ids = list(image_ids)
-    scores = _threshold_scores(samples, weights, image_ids)
     grid = np.quantile(np.concatenate([scores[i] for i in image_ids]), np.linspace(0.70, 0.995, 60))
 
     def mean_matthews(t):
