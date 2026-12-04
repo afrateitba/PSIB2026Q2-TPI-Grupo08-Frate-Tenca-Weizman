@@ -150,3 +150,16 @@ def test_fit_weights_l1_elige_lambda_y_deja_afuera_lo_que_no_aporta():
     w, lam, info = fit_weights_l1(samples, list(samples), groups)
     assert np.flatnonzero(w[1:]).tolist() == [0, 2]
     assert lam >= info["best"]                       # la regla de un error estándar no elige un λ menor
+
+
+def test_dtcwt_coseno_y_seno_salen_de_la_fase_original():
+    pytest.importorskip("dtcwt")
+    from src import config as C
+    from src.pipeline import _feature_stream
+    rgb, _, _ = _fake_fundus()
+    names = ["DT-CWT 1 o0 fase", "DT-CWT 1 o0 coseno", "DT-CWT 1 o0 seno"]
+    _, stream = _feature_stream(rgb, 2, background=C.SEGMENT_BACKGROUND_MODE, extra=frozenset({"DT-CWT"}),
+                                wanted=set(names))
+    maps = {n: m for n, m in stream if n in names}
+    np.testing.assert_allclose(maps[names[1]], np.cos(maps[names[0]]), atol=1e-6)
+    np.testing.assert_allclose(maps[names[2]], np.sin(maps[names[0]]), atol=1e-6)

@@ -200,6 +200,12 @@ SEGMENT_FIT = "L1"
 DTCWT_MAX_LEVELS = 8
 DTCWT_FEATURES = [f"DT-CWT {lv} o{k} {part}" for lv in range(1, DTCWT_MAX_LEVELS + 1) for k in range(6)
                   for part in ("magnitud", "fase")]
+# Para la regresión logística la fase entra como coseno y seno (un ángulo que salta de +π a −π no tiene
+# sentido en una suma); se calculan desde la fase original, antes de estandarizar.
+DTCWT_TRIG_FEATURES = [f"DT-CWT {lv} o{k} {part}" for lv in range(1, DTCWT_MAX_LEVELS + 1) for k in range(6)
+                       for part in ("coseno", "seno")]
+DTCWT_LEVELS = 6               # etapa 5q: 6 niveles, como Sadeghzadeh et al. (2010)
+RF_TREES = 100                 # etapa 5r: 100 árboles (el AUC fuera de la bolsa sube 0,0018 con 200)
 # Etapa 5o (notebooks/05o_v2_liviana.ipynb; desvío de criterio por costo): versión liviana. Sin B-COSFIRE
 # (8 s por foto, no cambia nada), sin aperturas por reconstrucción ni relleno de exudados (7 s; Matthews
 # −0,0019). Tarda 13,4 s por foto (la versión 1, 17,5; la completa, 28,5) y en desarrollo da 0,748.
