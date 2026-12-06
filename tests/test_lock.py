@@ -12,7 +12,7 @@ HAS_DATA = (RAW_DIR / "images").exists() and HAS_SPLIT
 # Entradas que saltean el candado y los únicos archivos donde pueden aparecer
 # (este archivo no se revisa, porque las nombra).
 ACCESS_POINTS = {
-    "load_test_case(": {"src/data.py", "notebooks/99_prueba.ipynb"},
+    "load_test_case(": {"src/data.py", "notebooks/99_prueba.ipynb", "notebooks/99b_prueba_final.ipynb"},
     "image_table(": {"src/data.py", "scripts/make_split.py"},
     "_read_rgb(": {"src/data.py"},
     "_binary(": {"src/data.py"},
