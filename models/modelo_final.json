@@ -210,5 +210,43 @@
     "lambda": 0.0024088322509514732,
     "active": 19
   },
-  "note": "Proyecto final (etapa 5x): E = Random Forest y B′ = regresión logística con L1, con los 26 filtros de la versión 2 y las magnitudes de la DT-CWT reordenadas, sin fase; ajustados con las 30 imágenes de desarrollo (notebooks/05x_modelos_finales.ipynb), como en cada vuelta de 05u y 05v. No se evaluaron en prueba."
+  "note": "Proyecto final (etapa 5x): E = Random Forest y B′ = regresión logística con L1, con los 26 filtros de la versión 2 y las magnitudes de la DT-CWT reordenadas, sin fase; ajustados con las 30 imágenes de desarrollo (notebooks/05x_modelos_finales.ipynb), como en cada vuelta de 05u y 05v. No se evaluaron en prueba.",
+  "C": {
+    "file": "modelo_final_C.joblib",
+    "sha256": "875c03f1ed9bc2c97e719ded746de821f035de936304237bdc51b60def486cf7",
+    "value": 0.84,
+    "max_features": 5,
+    "oob_error": 0.09506666666666663,
+    "trees": 100,
+    "sklearn": "1.9.1",
+    "features": [
+      "verde corregido",
+      "sombrero de copa",
+      "detector de líneas",
+      "filtro adaptado",
+      "Gabor",
+      "Frangi",
+      "detector de líneas 2",
+      "filtro adaptado 2",
+      "Gabor 2",
+      "Frangi 2",
+      "detector de líneas 4",
+      "filtro adaptado 4",
+      "Gabor 4",
+      "Frangi 4",
+      "detector de líneas 8",
+      "filtro adaptado 8",
+      "Gabor 8",
+      "Frangi 8",
+      "detector de líneas 16",
+      "filtro adaptado 16",
+      "Gabor 16",
+      "Frangi 16",
+      "detector de líneas 24",
+      "filtro adaptado 24",
+      "Gabor 24",
+      "Frangi 24"
+    ],
+    "note": "Solo para comparar con E en prueba (plan_final.md, 6/12); no se entrega."
+  }
 }
