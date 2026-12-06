@@ -12,8 +12,13 @@ C.RF_TREES árboles con `max_features` elegido por el error fuera de la bolsa,
 λ de la L1 por validación cruzada por personas con la regla de un error
 estándar, y valor fijo de mayor Matthews en la muestra de entrenamiento.
 
+También C (Random Forest con solo los 26 filtros), para compararlo con E en
+prueba (plan_final.md, cambios del 6/12): es el mismo Random Forest de 05u, sin
+la DT-CWT.
+
 Archivos: models/modelo_final.json (características, preprocesamiento, valores
-fijos, pesos de B′) y models/modelo_final_E.joblib (el Random Forest).
+fijos, pesos de B′), models/modelo_final_E.joblib y models/modelo_final_C.joblib
+(los Random Forest).
 """
 import hashlib
 import json
@@ -25,12 +30,19 @@ from .config import DTCWT_LEVELS, RF_TREES, ROOT, SEED, SEGMENT_BACKGROUND_MODE,
 
 FINAL_PATH = ROOT / "models" / "modelo_final.json"
 RF_PATH = ROOT / "models" / "modelo_final_E.joblib"
+RF_C_PATH = ROOT / "models" / "modelo_final_C.joblib"
 FACTOR = 2                     # resolución de los mapas: la mitad, como en 05s, 05u y 05v
 FILTERS = list(SEGMENT_FEATURES)
 MAGNITUDES = [f"DT-CWT {lv} o{k} magnitud" for lv in range(1, DTCWT_LEVELS + 1) for k in range(6)]
 NEEDED = FILTERS + MAGNITUDES                           # mapas que hay que calcular
 FEATURES = FILTERS + [f"DT-CWT {lv} orden {r}" for lv in range(1, DTCWT_LEVELS + 1) for r in range(1, 7)]
 CHUNK = 200_000                                         # filas por bloque al predecir
+MODELS = ("E", "B", "C")
+
+
+def maps_for(model: str) -> list[str]:
+    """Mapas que hay que calcular para un modelo: C usa solo los filtros; E y B′, también la DT-CWT."""
+    return FILTERS if model == "C" else NEEDED
 
 
 def reorder(mag: np.ndarray, levels: int = DTCWT_LEVELS) -> np.ndarray:
@@ -49,15 +61,15 @@ def final_features(x: np.ndarray, names: list[str]) -> np.ndarray:
     return np.hstack([f, reorder(x[:, [names.index(n) for n in MAGNITUDES]])])
 
 
-def feature_matrix(rgb: np.ndarray, background: str = SEGMENT_BACKGROUND_MODE
+def feature_matrix(rgb: np.ndarray, background: str = SEGMENT_BACKGROUND_MODE, names: list[str] = NEEDED
                    ) -> tuple[np.ndarray, np.ndarray]:
-    """Mapas de NEEDED estandarizados, a 1/FACTOR, como matriz (píxeles, NEEDED); y el campo detectado."""
+    """Mapas `names` estandarizados, a 1/FACTOR, como matriz (píxeles, `names`); y el campo detectado."""
     from .pipeline import _families, _feature_stream, _standardized
 
-    region, stream = _feature_stream(rgb, FACTOR, background=background, extra=_families(NEEDED),
-                                     wanted=set(NEEDED))
-    index = {n: j for j, n in enumerate(NEEDED)}
-    x = np.empty((region.size, len(NEEDED)), dtype=np.float32)
+    region, stream = _feature_stream(rgb, FACTOR, background=background, extra=_families(names),
+                                     wanted=set(names))
+    index = {n: j for j, n in enumerate(names)}
+    x = np.empty((region.size, len(names)), dtype=np.float32)
     for name, m in stream:
         if name in index:
             x[:, index[name]] = _standardized(m, region).ravel()
@@ -113,6 +125,21 @@ def fit_final(samples: dict[str, dict], image_ids, groups: dict, names: list[str
                   "active": int(np.count_nonzero(w[1:]))}}
 
 
+def fit_c(samples: dict[str, dict], image_ids, names: list[str], n_jobs: int = 2) -> dict:
+    """Ajusta C (Random Forest con solo los 26 filtros) como en cada vuelta de 05u."""
+    from .pipeline import choose_value_scores
+
+    ids = list(image_ids)
+    cols = [names.index(n) for n in FILTERS]
+    sub = {i: {"x": samples[i]["x"][:, cols], "y": samples[i]["y"], "x_thr": samples[i]["x_thr"][:, cols],
+               "y_thr": samples[i]["y_thr"], "w_thr": samples[i]["w_thr"]} for i in ids}
+    x = np.concatenate([sub[i]["x"] for i in ids])
+    y = np.concatenate([sub[i]["y"] for i in ids])
+    rf, chosen, oob = fit_rf(x, y, n_jobs)
+    scores = {i: rf.predict_proba(sub[i]["x_thr"])[:, 1] for i in ids}
+    return {"model": rf, "value": choose_value_scores(scores, sub, ids), "max_features": chosen, "oob_error": oob}
+
+
 def _sha256(path: Path) -> str:
     h = hashlib.sha256()
     with open(path, "rb") as f:
@@ -141,38 +168,64 @@ def save_final(fit: dict, note: str = "", path: Path = FINAL_PATH, rf_path: Path
     path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
+def save_c(fit: dict, path: Path = FINAL_PATH, rf_path: Path = RF_C_PATH) -> None:
+    """Agrega C (fit_c) a un modelo_final.json ya guardado, sin tocar E ni B′."""
+    import joblib
+    import sklearn
+
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    joblib.dump(fit["model"], rf_path, compress=3)
+    data["C"] = {"file": Path(rf_path).name, "sha256": _sha256(rf_path), "value": float(fit["value"]),
+                 "max_features": int(fit["max_features"]), "oob_error": float(fit["oob_error"]),
+                 "trees": RF_TREES, "sklearn": sklearn.__version__, "features": FILTERS,
+                 "note": "Solo para comparar con E en prueba (plan_final.md, 6/12); no se entrega."}
+    Path(path).write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+
+
 def load_final(model: str = "E", path: Path = FINAL_PATH) -> dict:
-    """Carga un modelo guardado con save_final: "E" (Random Forest) o "B" (B′, regresión logística).
+    """Carga un modelo guardado: "E" (Random Forest), "B" (B′, regresión logística) o "C" (Random Forest, filtros).
 
     Controla que las características y los niveles guardados sean los de este
-    código, y (para E) que el archivo del Random Forest sea el congelado.
+    código, y (para los Random Forest) que el archivo sea el congelado.
     """
-    if model not in ("E", "B"):
-        raise ValueError(f"Modelo desconocido: {model!r} (E o B)")
+    if model not in MODELS:
+        raise ValueError(f"Modelo desconocido: {model!r} (E, B o C)")
     data = json.loads(Path(path).read_text(encoding="utf-8"))
     if data["features"] != FEATURES or data["computed_maps"] != NEEDED or data["dtcwt_levels"] != DTCWT_LEVELS:
         raise ValueError("Las características guardadas no son las de este código (¿cambió config?)")
+    if model not in data:
+        raise ValueError(f"{path} no tiene el modelo {model}: correr notebooks/05x_modelos_finales.ipynb")
+    if model == "C" and data["C"]["features"] != FILTERS:
+        raise ValueError("Los filtros guardados de C no son los de este código (¿cambió config?)")
     out = {"model": model, "value": data[model]["value"], "background": data["background"]}
     if model == "B":
         out["weights"] = np.array([data["B"]["intercept"], *data["B"]["coefficients"]])
         return out
     import joblib
 
-    rf_file = Path(path).parent / data["E"]["file"]
+    rf_file = Path(path).parent / data[model]["file"]
     if not rf_file.exists():
         raise FileNotFoundError(f"Falta {rf_file}: bajarlo de la versión congelada o correr "
                                 "notebooks/05x_modelos_finales.ipynb")
-    if _sha256(rf_file) != data["E"]["sha256"]:
+    if _sha256(rf_file) != data[model]["sha256"]:
         raise ValueError(f"{rf_file} no es el Random Forest congelado (sha256 distinto)")
     out["rf"] = joblib.load(rf_file)
     return out
 
 
-def predict_final(loaded: dict, x_needed: np.ndarray) -> np.ndarray:
-    """Probabilidad de vaso de un modelo cargado (load_final), con una matriz de columnas NEEDED."""
-    prob = np.empty(len(x_needed), dtype=np.float32)
-    for a in range(0, len(x_needed), CHUNK):
-        f = final_features(x_needed[a:a + CHUNK], NEEDED)
+def predict_final(loaded: dict, x: np.ndarray) -> np.ndarray:
+    """Probabilidad de vaso de un modelo cargado (load_final).
+
+    `x` tiene las columnas maps_for(modelo): NEEDED para E y B′; FILTERS para C
+    (con NEEDED también sirve: los filtros son sus primeras columnas).
+    """
+    prob = np.empty(len(x), dtype=np.float32)
+    for a in range(0, len(x), CHUNK):
+        block = x[a:a + CHUNK]
+        if loaded["model"] == "C":
+            prob[a:a + CHUNK] = loaded["rf"].predict_proba(block[:, :len(FILTERS)])[:, 1]
+            continue
+        f = final_features(block, NEEDED)
         prob[a:a + CHUNK] = (loaded["rf"].predict_proba(f)[:, 1] if loaded["model"] == "E"
                              else _logistic(f, loaded["weights"]))
     return prob
@@ -191,7 +244,7 @@ def segment_final_model(rgb: np.ndarray, model: str = "E", return_score: bool = 
     from .fov import detect_fov_robust
 
     loaded = loaded or load_final(model, path)
-    x, region = feature_matrix(rgb, loaded["background"])
+    x, region = feature_matrix(rgb, loaded["background"], maps_for(loaded["model"]))
     prob = predict_final(loaded, x).reshape(region.shape)
     auto = detect_fov_robust(rgb)
     prob = np.where(auto, upscale(prob, auto.shape), 0.0).astype(np.float32)

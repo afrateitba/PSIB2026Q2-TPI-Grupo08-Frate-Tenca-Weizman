@@ -57,6 +57,8 @@ def fitted(tmp_path_factory):
     d = tmp_path_factory.mktemp("modelos")
     path, rf_path = d / "modelo_final.json", d / "modelo_final_E.joblib"
     F.save_final(fit, "prueba", path=path, rf_path=rf_path)
+    fit["C"] = F.fit_c(samples, list(samples), F.NEEDED, n_jobs=1)
+    F.save_c(fit["C"], path=path, rf_path=d / "modelo_final_C.joblib")
     return samples, fit, path, rf_path
 
 
@@ -70,6 +72,21 @@ def test_guardar_y_cargar_da_las_mismas_probabilidades(fitted):
     assert np.allclose(F.predict_final(b, x), F._logistic(f, fit["B"]["weights"]), atol=1e-6)
 
 
+def test_c_usa_solo_los_filtros_y_no_toca_e_ni_b(fitted):
+    samples, fit, path, _ = fitted
+    x = samples["00_h"]["x_thr"]
+    c = F.load_final("C", path)
+    assert c["rf"].n_features_in_ == len(F.FILTERS) == 26
+    assert c["value"] == pytest.approx(fit["C"]["value"])
+    expected = fit["C"]["model"].predict_proba(x[:, :len(F.FILTERS)])[:, 1]
+    assert np.allclose(F.predict_final(c, x), expected)                      # con todas las columnas
+    assert np.allclose(F.predict_final(c, x[:, :len(F.FILTERS)]), expected)   # o solo con los filtros
+    assert F.maps_for("C") == F.FILTERS and F.maps_for("E") == F.maps_for("B") == F.NEEDED
+    e = F.load_final("E", path)                                               # E sigue igual después de agregar C
+    assert np.allclose(F.predict_final(e, x),
+                       fit["E"]["model"].predict_proba(F.final_features(x, F.NEEDED))[:, 1])
+
+
 def test_cargar_falla_si_el_random_forest_cambio(fitted, tmp_path):
     _, _, path, rf_path = fitted
     (tmp_path / path.name).write_text(path.read_text(encoding="utf-8"), encoding="utf-8")
@@ -77,7 +94,7 @@ def test_cargar_falla_si_el_random_forest_cambio(fitted, tmp_path):
     with pytest.raises(ValueError):
         F.load_final("E", tmp_path / path.name)
     with pytest.raises(ValueError):
-        F.load_final("C", path)
+        F.load_final("D", path)
 
 
 @pytest.mark.skipif(not HAS_DTCWT, reason="falta dtcwt (se instala aparte; ver requirements.txt)")
@@ -88,7 +105,7 @@ def test_segment_final_model_da_una_mascara_del_tamano_de_la_foto(fitted):
     _, _, path, _ = fitted
     rgb, _, _ = _fake_fundus()
     auto = detect_fov_robust(rgb)
-    for model in ("E", "B"):
+    for model in F.MODELS:
         mask, prob = F.segment_final_model(rgb, model, return_score=True, path=path)
         assert mask.shape == prob.shape == rgb.shape[:2] and mask.dtype == bool
         assert not mask[~auto].any() and not prob[~auto].any()
