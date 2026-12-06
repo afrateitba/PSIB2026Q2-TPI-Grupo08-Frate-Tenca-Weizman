@@ -24,6 +24,8 @@ Grupo 08 · PSIB 2026Q2 · 4/12/2026. Resume las decisiones del [plan integrado]
 | Umbral | Valor fijo de mayor Matthews en la muestra de entrenamiento | TPI (`choose_value_scores`) |
 | Limpieza | Ninguna | El TPI no tiene |
 
+*(5/12: en E y B′ la DT-CWT va sin fase y con las magnitudes reordenadas; ver "Cambios después de 05s, antes de prueba", punto 2.)*
+
 ## Los cuatro modelos (tabla 2 × 2)
 
 | Fila | Modelo | Características |
@@ -32,6 +34,8 @@ Grupo 08 · PSIB 2026Q2 · 4/12/2026. Resume las decisiones del [plan integrado]
 | B | Regresión logística con L1 | 26 filtros + DT-CWT: magnitud, y la fase como coseno y seno |
 | C | Random Forest | 26 filtros |
 | D | Random Forest | 26 filtros + DT-CWT: magnitud y fase |
+
+*(5–6/12: se agregaron E y B′, con la DT-CWT reordenada y sin fase, y B y D no van a prueba. Ver "Cambios después de 05s, antes de prueba".)*
 
 - **Regresión con L1:** λ por validación cruzada por personas dentro del entrenamiento, regla de un error estándar (`05m`).
 - **Random Forest:** 100 árboles (`05r`), árboles completos (hoja mínima 1; Breiman 2001), semilla del proyecto. **Variables por corte** en cada vuelta, con el error fuera de la bolsa del entrenamiento: la raíz del número de variables, salvo que su mitad o su doble mejoren ese error al menos un 5 % relativo (criterio de `tuneRF`, Probst et al. 2019).
@@ -46,7 +50,7 @@ Por imagen, en las personas de afuera: **AUC** (`metrics.auc`, con todos los pí
 2. **No empeora lo demás:** AUC, Matthews y Dice de línea central no bajan más de 0,01 (límite inferior del intervalo > −0,01).
 3. **Efectos por separado** (descriptivo): DT-CWT = B − A y D − C; Random Forest = C − A y D − B.
 4. **Modelo que se entrega:** entre las filas que cumplen 1 y 2, la de mayor AUC; entre las que no son inferiores a ella (−0,01), la más rápida en segundos por foto. Si ninguna cumple, se entrega la versión 2.
-5. **Prueba:** se corren las cuatro filas y la versión 1, una sola vez. Se informan las diferencias con la versión 2 y con la versión 1.
+5. **Prueba:** se corren las cuatro filas y la versión 1, una sola vez. Se informan las diferencias con la versión 2 y con la versión 1. *(6/12: cambia; ver "Cambios después de 05s, antes de prueba", punto 7.)*
 
 ## Cambios después de `05s`, antes de prueba (5–6/12)
 
