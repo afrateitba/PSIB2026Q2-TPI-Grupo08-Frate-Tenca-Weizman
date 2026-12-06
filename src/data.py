@@ -2,8 +2,8 @@
 
 Candado del conjunto de prueba (plan de evaluación, sección 1):
 - load_image, load_vessels y load_fov no abren imágenes de prueba.
-- La única entrada a prueba es load_test_case, que solo se usa en
-  notebooks/99_prueba.ipynb sobre la versión `congelado-test`.
+- La única entrada a prueba es load_test_case. La evaluación original usa
+  notebooks/99_prueba.ipynb y la del trabajo final, notebooks/99b_prueba_final.ipynb.
 - image_table lee las 45 imágenes sin pasar por el candado porque arma la
   partición; scripts/make_split.py no la vuelve a correr si split.csv existe.
 tests/test_lock.py controla que ninguna de esas entradas se use en otro lado.
@@ -48,7 +48,7 @@ def dev_ids(group: str | None = None) -> list[str]:
 
 
 def heldout_ids() -> list[str]:
-    """Imágenes de prueba. Solo para notebooks/99_prueba.ipynb."""
+    """Imágenes de prueba. Solo para los cuadernos de prueba."""
     chosen = set(load_split().query("set == 'test'")["image"])
     return [i for i in IMAGE_IDS if i in chosen]
 
@@ -123,9 +123,8 @@ def load_fov(image_id: str, raw_dir: Path = RAW_DIR) -> np.ndarray:
 def load_test_case(image_id: str, raw_dir: Path = RAW_DIR) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Imagen, máscara de vasos y campo de visión de una imagen de PRUEBA.
 
-    Es la única entrada al conjunto de prueba y solo se usa en
-    notebooks/99_prueba.ipynb, sobre la versión `congelado-test`
-    (tests/test_lock.py lo controla). Con una imagen de desarrollo da error,
+    Es la única entrada al conjunto de prueba y solo se usa en los cuadernos
+    de evaluación congelada (tests/test_lock.py lo controla). Con una imagen de desarrollo da error,
     para que no se use como cargador general.
     """
     if image_id not in heldout_ids():

@@ -59,7 +59,8 @@ En desarrollo (validación cruzada por personas) da Matthews 0,748 contra 0,730 
 
 - `scripts/make_split.py`: genera `data/split.csv` (ya está generado y versionado; no se vuelve a correr).
 - `notebooks/`: un cuaderno por etapa, numerado, con sus resultados guardados (se pueden leer sin volver a correrlos). Se abren con `.venv/Scripts/python -m jupyter lab`. Los cuadernos 02, 03, 04, 06 y 08 se hicieron en Colab y funcionan también localmente. `02e_color_no_lineal.ipynb` quedó armado pero no se corrió: era una prueba opcional (esquema, etapa 2e). Las máscaras de desarrollo con validación cruzada, que usan las etapas 6 a 8, las genera `05d_mascaras_desarrollo.ipynb` en `results/cache/` (no versionado); hay que correrlo antes de esas etapas.
-- `notebooks/99_prueba.ipynb`: la evaluación en el conjunto de prueba. Se corrió una sola vez sobre `congelado-test` y no se vuelve a correr; es el único lugar donde se pueden abrir las imágenes de prueba.
+- `notebooks/99_prueba.ipynb`: la evaluación en el conjunto de prueba. Se corrió una sola vez sobre `congelado-test` y se conserva como registro del TPI.
+- `notebooks/99b_prueba_final.ipynb`: segunda evaluación sobre esa misma partición, para el trabajo final. Se ejecuta sobre `congelado-final` con HRF descargada, DT-CWT 0.14.0 y scikit-learn 1.9.1 (la versión de los Random Forest guardados). Compara E, B′, C, A y la versión 1 según `docs/plan_final.md`. Los resultados y el entorno de la corrida se guardan en `results/prueba_final/`.
 - `notebooks/05_segmentacion.ipynb` es la primera versión de la etapa 5, hecha en Colab: queda como registro y no se corre localmente (sus celdas reescriben archivos de `src/` y `tests/`).
 - Pruebas: `.venv/Scripts/python -m pytest`
 
