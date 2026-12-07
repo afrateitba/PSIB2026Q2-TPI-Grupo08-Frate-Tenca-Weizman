@@ -128,6 +128,19 @@ EVAL_BG_FRACTION = 0.2
 # regla de umbral. La regla (fracción o valor fijo) se cierra en la etapa 8.
 SEGMENT_FACTOR = 2
 SEGMENT_BACKGROUND_SIGMA_REL = 0.02
+# Modelo de la corrección del fondo (preprocess.normalizar_fondo): "resta" (iluminación
+# aditiva), "división" o "luminosidad y contraste" (iluminación multiplicativa).
+# Etapa 5g (notebooks/05g_normalizacion.ipynb; plan, desvío 14.11): se adopta la división
+# (Matthews +0,021 en validación cruzada, mejor en 29 de 30 imágenes). Es el modo con que se
+# calculan los mapas para entrenar; segment_final usa el guardado con los pesos (load_background),
+# así que los pesos congelados en congelado-test siguen usándose con la resta.
+SEGMENT_BACKGROUND_MODE = "división"
+# Etapa 5i (notebooks/05i_exudados.ipynb; desvío 14.11): antes de normalizar se rellenan los exudados
+# (preprocess.rellenar_exudados; Annunziata et al., 2016). Matthews +0,0013, en el límite de la regla.
+SEGMENT_BACKGROUND_MODE = SEGMENT_BACKGROUND_MODE + " + relleno de exudados"
+# Etapa 5k (notebooks/05k_wiener.ipynb; desvío 14.11): antes de todo, Wiener local con el ruido estimado
+# en cada imagen (preprocess.wiener_ruido_estimado). Sin ruido agregado −0,0008 de Matthews; con ruido 10, +0,064.
+SEGMENT_BACKGROUND_MODE = SEGMENT_BACKGROUND_MODE + " + Wiener con ruido estimado"
 SEGMENT_BASE_FEATURES = ["verde corregido", "sombrero de copa", "detector de líneas",
                          "filtro adaptado", "Gabor", "Frangi"]
 # Ronda de mejoras (etapa 5e, notebooks/05e_ronda_mejoras.ipynb; plan, desvío 14.6):
@@ -136,6 +149,68 @@ SEGMENT_BASE_FEATURES = ["verde corregido", "sombrero de copa", "detector de lí
 SEGMENT_FEATURES = SEGMENT_BASE_FEATURES + [
     f"{f} {w}" for w in ENHANCE_WIDTHS_PX
     for f in ("detector de líneas", "filtro adaptado", "Gabor", "Frangi")]
+# Mapas contra las lesiones (etapa 5h, notebooks/05h_lesiones.ipynb). Se calculan sobre el verde
+# normalizado solo si están en la lista de mapas pedida.
+# - Apertura por reconstrucción con segmentos (Zana y Klein, 2001): segmentos de 2 % y 4 % del
+#   diámetro del campo (el artículo usa 15 píxeles en imágenes de unos 540 de diámetro, un 2,8 %).
+# - Borde asimétrico (Zhang et al., 2010): derivada de la gaussiana en las escalas de la etapa 4,
+#   con la media local en una ventana de 31/540 del diámetro, como en el artículo.
+LESION_LINE_REL = (0.02, 0.04)
+LESION_FDOG_WINDOW_REL = 31 / 540
+LESION_FEATURES = ([f"apertura por reconstrucción {int(round(100 * r))} %" for r in LESION_LINE_REL]
+                   + [f"borde asimétrico {w}" for w in ENHANCE_WIDTHS_PX])
+# Etapa 5h (plan, desvío 14.11): se agregan las dos aperturas por reconstrucción (28 mapas); el borde
+# asimétrico no sumó. Los pesos congelados en congelado-test son de los 26 mapas anteriores: el
+# archivo de pesos guarda su lista de mapas y segment_final usa esa.
+SEGMENT_FEATURES = SEGMENT_FEATURES + LESION_FEATURES[:2]
+# Familias nuevas de mapas (etapa 5l, notebooks/05l_mapas_nuevos.ipynb), apuntadas a los vasos finos.
+# Se calculan sobre el verde normalizado solo si están en la lista de mapas pedida.
+# - Simetría de fase (Kovesi, 1999; Läthén et al., 2010): log-Gabor con longitud de onda 2 × ancho de
+#   cada escala de la etapa 4 (mínimo 3 píxeles), 8 orientaciones; todas las escalas juntas y cada una.
+# - B-COSFIRE (Azzopardi et al., 2015): las dos configuraciones del artículo para DRIVE (campo de unos
+#   540 píxeles), llevadas al diámetro del campo, y la simétrica a un tercio de esa escala: la base
+#   resuelve vasos unas tres veces más finos, en proporción al campo, que DRIVE.
+# - Aperturas por caminos (Talbot y Appleton, 2007): caminos de 2 % y 4 % del diámetro, los mismos
+#   largos que los segmentos rectos de la apertura por reconstrucción.
+# - Autovalores del hessiano (Niemeijer et al., 2004; Staal et al., 2004) en las escalas de la etapa 4.
+PHASE_WAVELENGTH_MIN_PX = 3.0
+PHASE_FEATURES = ["simetría de fase"] + [f"simetría de fase {w}" for w in ENHANCE_WIDTHS_PX]
+COSFIRE_DRIVE_DIAMETER = 540
+COSFIRE_SYMMETRIC = {"sigma": 2.4, "rhos": (0, 2, 4, 6, 8), "sigma0": 3.0, "alpha": 0.7}
+COSFIRE_ASYMMETRIC = {"sigma": 1.8, "rhos": tuple(range(0, 23, 2)), "sigma0": 2.0, "alpha": 0.1}
+COSFIRE_FINE_FACTOR = 1 / 3
+COSFIRE_FEATURES = ["B-COSFIRE simétrico", "B-COSFIRE simétrico fino", "B-COSFIRE asimétrico"]
+PATH_LENGTH_REL = (0.02, 0.04)
+PATH_FEATURES = [f"apertura por caminos {int(round(100 * r))} %" for r in PATH_LENGTH_REL]
+HESSIAN_FEATURES = [f"hessiano λ{k} {w}" for w in ENHANCE_WIDTHS_PX for k in (1, 2)]
+NEW_FEATURE_FAMILIES = {"fase": PHASE_FEATURES, "B-COSFIRE": COSFIRE_FEATURES,
+                        "caminos": PATH_FEATURES, "hessiano": HESSIAN_FEATURES}
+# Etapa 5l (desvío 14.11): se agrega B-COSFIRE por la regla (31 mapas), con un efecto mínimo
+# (vasos finos +0,2 puntos). La simetría de fase sube la precisión (+1,8 puntos) pero baja la línea
+# central; las aperturas por caminos bajan los finos; el hessiano no excluye el cero.
+SEGMENT_FEATURES = SEGMENT_FEATURES + COSFIRE_FEATURES
+# Etapa 5m (notebooks/05m_l1.ipynb; desvío 14.11): los pesos se ajustan con penalidad L1 sobre estos 31
+# mapas (pipeline.fit_weights_l1: λ por validación cruzada por personas, regla de un error estándar).
+# Quedan 13 a 15 mapas por vuelta; Matthews −0,0025 y vasos finos −1,8 puntos, dentro del margen. La lista
+# final sale del ajuste con las 30 imágenes (versión 2) y se guarda con los pesos.
+SEGMENT_FIT = "L1"
+# Plan final: DT-CWT como características (Sadeghzadeh et al., 2010: magnitud y fase de las 6 subbandas en
+# cada nivel). Se calcula sobre el mismo verde preprocesado, a la mitad de resolución. La cantidad de niveles
+# se elige con datos entre 6, 7 y 8 (plan integrado, "Decisiones antes de correr").
+DTCWT_MAX_LEVELS = 8
+DTCWT_FEATURES = [f"DT-CWT {lv} o{k} {part}" for lv in range(1, DTCWT_MAX_LEVELS + 1) for k in range(6)
+                  for part in ("magnitud", "fase")]
+# Para la regresión logística la fase entra como coseno y seno (un ángulo que salta de +π a −π no tiene
+# sentido en una suma); se calculan desde la fase original, antes de estandarizar.
+DTCWT_TRIG_FEATURES = [f"DT-CWT {lv} o{k} {part}" for lv in range(1, DTCWT_MAX_LEVELS + 1) for k in range(6)
+                       for part in ("coseno", "seno")]
+DTCWT_LEVELS = 6               # etapa 5q: 6 niveles, como Sadeghzadeh et al. (2010)
+RF_TREES = 100                 # etapa 5r: 100 árboles (el AUC fuera de la bolsa sube 0,0018 con 200)
+# Etapa 5o (notebooks/05o_v2_liviana.ipynb; desvío de criterio por costo): versión liviana. Sin B-COSFIRE
+# (8 s por foto, no cambia nada), sin aperturas por reconstrucción ni relleno de exudados (7 s; Matthews
+# −0,0019). Tarda 13,4 s por foto (la versión 1, 17,5; la completa, 28,5) y en desarrollo da 0,748.
+SEGMENT_BACKGROUND_MODE = "división + Wiener con ruido estimado"
+SEGMENT_FEATURES = [n for n in SEGMENT_FEATURES if n not in COSFIRE_FEATURES and n not in LESION_FEATURES]
 SEGMENT_REFERENCE_FILTER = "detector de líneas"
 SEGMENT_FRACTION = 0.09        # elegida en las 5 vueltas
 # Regla del umbral, cerrada en la etapa 8 (notebooks/08_robustez.ipynb) con el

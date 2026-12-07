@@ -1,0 +1,38 @@
+{
+  "commit": "18cba5b7555e8ca331d74f26aa3033a6aff6cd21",
+  "python": "3.12.16",
+  "versiones": {
+    "numpy": "2.3.5",
+    "scipy": "1.17.0",
+    "pandas": "2.2.3",
+    "scikit-image": "0.26.0",
+    "scikit-learn": "1.9.1",
+    "opencv-python": "5.1.0.95",
+    "pillow": "13.0.0",
+    "joblib": "1.5.3",
+    "dtcwt": "0.14.0",
+    "six": "1.17.0",
+    "PyWavelets": "1.10.0"
+  },
+  "hrf_zip_sha256": "a914d02cda161b7f33f25d0397c276d50e9a6cbc705e9b364a54f0adafed57e4",
+  "imágenes": [
+    "05_h",
+    "06_h",
+    "11_h",
+    "12_h",
+    "15_h",
+    "01_dr",
+    "02_dr",
+    "07_dr",
+    "09_dr",
+    "15_dr",
+    "01_g",
+    "02_g",
+    "09_g",
+    "10_g",
+    "15_g"
+  ],
+  "semilla": 2026,
+  "trabajadores": 4,
+  "hilos_blas": "1"
+}

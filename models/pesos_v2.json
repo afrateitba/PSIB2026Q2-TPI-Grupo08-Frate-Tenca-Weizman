@@ -1,0 +1,38 @@
+{
+  "features": [
+    "verde corregido",
+    "sombrero de copa",
+    "Gabor",
+    "Frangi 2",
+    "filtro adaptado 4",
+    "detector de líneas 8",
+    "filtro adaptado 8",
+    "Frangi 8",
+    "detector de líneas 16",
+    "Gabor 16",
+    "Frangi 16",
+    "detector de líneas 24",
+    "Gabor 24"
+  ],
+  "intercept": -1.4607001639628328,
+  "coefficients": [
+    0.07625563153958487,
+    0.15696599626592372,
+    0.2628550000605758,
+    -0.10322794108098543,
+    0.3817086628593885,
+    0.20613270168681405,
+    1.025737102926821,
+    -0.5199017316711326,
+    0.5250925033259318,
+    0.013151543659183883,
+    -0.7838690098551222,
+    1.1021262900676405,
+    0.19591704154448367
+  ],
+  "fraction": 0.09,
+  "value": 0.8591249495012326,
+  "background": "división + Wiener con ruido estimado",
+  "note": "Versión 2 liviana (etapas 5g a 5o, desvío 14.11): Wiener con ruido estimado y división del fondo; regresión con L1 sobre los 26 mapas de la versión 1, λ por validación cruzada por personas con la regla de un error estándar (λ = 0.00241); ajustada con las 30 imágenes de desarrollo (notebooks/05n_version2.ipynb). No se evaluó en prueba.",
+  "reference_value": 1.0095103800296785
+}

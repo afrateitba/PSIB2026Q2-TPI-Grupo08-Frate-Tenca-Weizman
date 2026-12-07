@@ -78,9 +78,10 @@ def _threshold_samples(share, bg_weight):
     ref = SEGMENT_FEATURES.index("detector de líneas")
     samples = {}
     for i in ("a", "b"):
-        y = rng.random(4000) < share
-        x = rng.normal(0, 1, (y.size, len(SEGMENT_FEATURES)))
-        x[:, ref] = np.where(y, 3.0, -3.0) + rng.normal(0, 0.3, y.size)
+        y = rng.random(20000) < share
+        sep = np.where(y, 3.0, -3.0) + rng.normal(0, 0.3, y.size)
+        x = rng.normal(0, 1, (y.size, len(SEGMENT_FEATURES)))   # al final: no cambia y ni sep
+        x[:, ref] = sep
         samples[i] = {"x_thr": x, "y_thr": y, "w_thr": np.where(y, 1.0, bg_weight)}
     return samples, ref
 
@@ -124,3 +125,41 @@ def test_segment_image_at_full_resolution():
     mask = segment_image(rgb, w, fraction=0.05, factor=1)
     assert mask.shape == rgb.shape[:2]
     assert mask[vessels].mean() > 0.5
+
+
+def test_pesos_con_su_lista_de_mapas(tmp_path):
+    """Un archivo de pesos de otros mapas (los 26 de congelado-test) se lee con su propia lista."""
+    import json
+    from src.pipeline import load_feature_names
+    names = [f"mapa {i}" for i in range(26)]
+    (tmp_path / "v1.json").write_text(json.dumps({"features": names, "intercept": 0.5,
+                                                  "coefficients": list(range(26))}), encoding="utf-8")
+    assert load_feature_names(tmp_path / "v1.json") == names
+    assert len(load_weights(tmp_path / "v1.json")) == 27
+
+
+def test_fit_weights_l1_elige_lambda_y_deja_afuera_lo_que_no_aporta():
+    from src.pipeline import fit_weights_l1
+    rng = np.random.default_rng(0)
+    samples, groups = {}, {}
+    for k in range(8):
+        x = rng.normal(0, 1, (3000, 6))
+        z = 1.5 * x[:, 0] - 1.0 * x[:, 2]
+        samples[f"i{k}"] = {"x": x, "y": rng.random(3000) < 1 / (1 + np.exp(-z))}
+        groups[f"i{k}"] = k % 4
+    w, lam, info = fit_weights_l1(samples, list(samples), groups)
+    assert np.flatnonzero(w[1:]).tolist() == [0, 2]
+    assert lam >= info["best"]                       # la regla de un error estándar no elige un λ menor
+
+
+def test_dtcwt_coseno_y_seno_salen_de_la_fase_original():
+    pytest.importorskip("dtcwt")
+    from src import config as C
+    from src.pipeline import _feature_stream
+    rgb, _, _ = _fake_fundus()
+    names = ["DT-CWT 1 o0 fase", "DT-CWT 1 o0 coseno", "DT-CWT 1 o0 seno"]
+    _, stream = _feature_stream(rgb, 2, background=C.SEGMENT_BACKGROUND_MODE, extra=frozenset({"DT-CWT"}),
+                                wanted=set(names))
+    maps = {n: m for n, m in stream if n in names}
+    np.testing.assert_allclose(maps[names[1]], np.cos(maps[names[0]]), atol=1e-6)
+    np.testing.assert_allclose(maps[names[2]], np.sin(maps[names[0]]), atol=1e-6)
