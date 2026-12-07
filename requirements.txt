@@ -11,5 +11,6 @@ pytest>=7.4
 jupyter>=1.0
 scikit-learn>=1.5
 PyWavelets>=1.6
+six>=1.10  # dependencia de dtcwt, que se instala con --no-deps
 # dtcwt 0.14 declara numpy<2 pero funciona con numpy 2 (src/enhance._import_dtcwt): se instala aparte con
 #   pip install --no-deps --use-pep517 dtcwt==0.14.0
