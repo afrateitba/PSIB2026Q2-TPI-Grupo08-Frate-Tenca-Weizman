@@ -1,0 +1,378 @@
+\documentclass[a4paper,11pt]{article}
+
+\usepackage{fontspec}
+\IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}}{%
+  \IfFontExistsTF{Liberation Serif}{\setmainfont{Liberation Serif}}{\setmainfont{TeX Gyre Termes}}}
+\usepackage[spanish,es-nodecimaldot,es-noshorthands]{babel}
+\usepackage[a4paper,margin=2.5cm,headheight=15pt,headsep=13pt,footskip=31pt]{geometry}
+\usepackage{setspace}
+\setstretch{1.15}
+\usepackage{amsmath,graphicx,booktabs,tabularx,array}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage{fancyhdr,lastpage}
+\usepackage[hidelinks]{hyperref}
+\usepackage{microtype}
+\addto\captionsspanish{\renewcommand{\tablename}{Tabla}}
+\makeatletter
+\setlength{\@fptop}{0pt}
+\setlength{\@fpsep}{14pt}
+\setlength{\@fpbot}{0pt plus 1fil}
+\makeatother
+\graphicspath{{figuras/}}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3pt plus .5pt}
+\setlength{\tabcolsep}{4pt}
+\setcounter{tocdepth}{2}
+\emergencystretch=1.5em
+\clubpenalty=8000
+\widowpenalty=8000
+\renewcommand{\arraystretch}{1.08}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcommand{\programa}{16.63 - Procesamiento de Señales e Imágenes Biomédicas 2026Q2}
+\newcommand{\repo}{https://github.com/afrateitba/PSIB2026Q2-TPI-Grupo08-Frate-Tenca-Weizman}
+\newcommand{\pieitba}{\raisebox{-0.60\height}[0pt][0pt]{\includegraphics[width=2.5cm]{itba-pie.png}}}
+\newcommand{\reglasitba}{%
+  \fancyhf{}%
+  \fancyhead[L]{\small\programa}%
+  \fancyfoot[R]{\pieitba}%
+  \renewcommand{\headrulewidth}{0.5pt}%
+  \renewcommand{\footrulewidth}{0.4pt}%
+}
+\fancypagestyle{indice}{\reglasitba\fancyfoot[C]{\small\thepage}}
+\fancypagestyle{informe}{\reglasitba\fancyfoot[C]{\small Página \thepage\ de \pageref*{LastPage}}}
+\pagestyle{informe}
+
+\begin{document}
+\hypersetup{pageanchor=false}
+\begin{titlepage}
+\centering
+\vspace*{1.8cm}
+\includegraphics[width=10.8cm]{itba-portada.png}\par
+\vspace{1.45cm}
+\rule{\textwidth}{0.45pt}\par
+\vspace{2mm}
+{\Large Trabajo final de imágenes: segmentación de vasos en fondo de ojo con wavelets y Random Forest\par}
+\vspace{2mm}
+\rule{\textwidth}{0.45pt}\par
+\vspace{7mm}
+{\large\bfseries \programa\par}
+\vspace{10mm}
+{\large
+\textbf{Grupo 8}\\
+Augusto Frate -- 65013\\
+Karolina Tenca -- 62751\\
+Leah Weizman -- 69550\par}
+\vspace{10mm}
+{\large
+\textbf{Profesores}\\
+Roberto Sebastian Tomas\\
+Francisco Tassara\\
+Lucila Capurro\\
+Victoria Reppucci\par}
+\vfill
+Diciembre de 2026
+\end{titlepage}
+
+\pagenumbering{arabic}
+\hypersetup{pageanchor=true}
+\tableofcontents
+\thispagestyle{indice}
+\clearpage
+
+\section{Introducción}
+\subsection{Marco teórico}
+
+Las fotografías de fondo de ojo permiten observar la retina, el disco óptico, la mácula y la red vascular. La segmentación vascular identifica los píxeles que pertenecen a vasos y produce una máscara para estudiar su extensión, distribución y trayectorias. La iluminación desigual, el bajo contraste de los vasos finos y los reflejos centrales de los vasos gruesos dificultan mantener la continuidad de la red. El disco óptico y las lesiones pueden generar respuestas altas en los filtros \cite{budai,qin}. HRF incluye ojos sanos, con retinopatía diabética y con glaucoma. Estos grupos permiten estudiar la segmentación en distintos fondos de ojo. El diagnóstico y la clasificación de gravedad quedan fuera del alcance del trabajo.
+
+Un mapa de características asigna a cada píxel una intensidad o una respuesta de filtrado. Cuando se usan varios mapas, el clasificador aprende a combinar indicios de forma, orientación y escala. El área bajo la curva ROC (AUC) resume la separación entre vaso y fondo a partir de la puntuación continua. Una vez fijado un umbral, el coeficiente de correlación de Matthews (MCC), la sensibilidad y la precisión describen los aciertos y errores de la máscara. El MCC incorpora las cuatro categorías de la matriz de confusión, lo que resulta pertinente cuando el fondo ocupa la mayor parte de la imagen.
+
+\subsection{Estado del arte}
+
+El filtrado adaptado de Chaudhuri et al. representa el perfil transversal del vaso con una curva gaussiana \cite{chaudhuri}. Ricci y Perfetti utilizan operadores de línea sobre el canal verde y clasificación supervisada \cite{ricci}. Frangi et al. usan autovalores del hessiano para detectar estructuras tubulares \cite{frangi}. Budai et al. extendieron la detección vascular a fotos de alta resolución y publicaron la base HRF \cite{budai}. Estos enfoques motivaron la combinación de mapas de realce del TPI.
+
+Sadeghzadeh et al. aplicaron una transformada wavelet compleja de árbol dual (DT-CWT) y usaron sus magnitudes y fases para clasificar píxeles con Random Forest en DRIVE \cite{sadegh}. Zhang et al. combinaron características en distintas orientaciones con la intensidad verde y filtros vasculares para representar estructuras alargadas \cite{zhang}. Yue et al. usaron una U-Net densa con entradas multiescala y evaluaron específicamente los vasos finos \cite{yue}. Revisiones recientes incluyen redes profundas y subrayan la dificultad de generalizar entre bases y protocolos \cite{qin,bansal}.
+
+El presente trabajo conserva el realce clásico del TPI y adapta la representación DT-CWT a HRF. Compara un mismo clasificador con y sin wavelets y dos clasificadores con las mismas características. La literatura orienta el diseño. Las comparaciones cuantitativas de este informe se calculan con las mismas imágenes, máscaras y métricas.
+
+\begin{samepage}
+\subsection{Objetivos}
+
+\textbf{Objetivo general.} Determinar si la incorporación de descriptores DT-CWT y el uso de Random Forest mejoran la segmentación en HRF frente a la versión 2 liviana del TPI. El AUC y el MCC son las medidas principales. La sensibilidad de línea central en vasos finos se estudia como resultado secundario.
+
+\textbf{Objetivo de mínima.} Implementar un procedimiento reproducible que genere una máscara vascular a partir de una fotografía RGB. Entrenar y comparar dos clasificadores supervisados de distinto tipo con las mismas características y fijar sus umbrales con desarrollo.
+
+\textbf{Objetivo de máxima.} Mejorar las medidas principales frente a la versión 2, estimar por separado la contribución de las wavelets y del cambio de clasificador, y caracterizar su efecto sobre vasos finos, precisión y tiempo de procesamiento.
+
+\end{samepage}
+
+\section{Materiales y métodos}
+\subsection{Base de datos y partición}
+
+Se usaron 45 fotografías de fondo de ojo de $3504\times2336$ píxeles de \href{https://www5.informatik.uni-erlangen.de/research/data/fundus-images/index.html}{HRF} \cite{budai}. Cada foto tiene una máscara vascular manual y una del campo de visión. La base carece de identificadores de persona. Los grupos asociados a presuntas personas se infirieron a partir de los horarios de adquisición y se mantuvieron juntos en la partición heredada. Se reservaron 30 imágenes (18 grupos de persona) para desarrollo y 15 (10 grupos) para prueba. Cada grupo clínico aporta 10 imágenes a desarrollo y 5 a prueba.
+
+\subsection{Diseño de la evaluación}
+
+Se usó validación cruzada en cinco pliegues agrupados por persona. En cada vuelta se ajustaron modelos y umbrales en cuatro pliegues y se evaluó el restante. Las métricas se calcularon por imagen, a resolución original y dentro del campo de visión de HRF. Durante la inferencia, el procedimiento recibe la foto RGB y detecta por sí mismo el campo de visión. Las máscaras manuales se utilizan para entrenar y evaluar.
+
+Además de AUC y MCC, se calcularon sensibilidad, especificidad, precisión y Dice de línea central (clDice) \cite{shit}. Este último combina cuánto del esqueleto manual cae en la máscara estimada y cuánto del esqueleto estimado cae en la máscara manual. El ancho marcado en un punto del esqueleto se estimó como $2d-1$, con $d$ igual a la distancia euclídea al fondo más cercano. Se consideró fino un ancho de hasta $3{,}47$ píxeles y grueso uno mayor a 9 píxeles.
+
+Se informaron medias por imagen e intervalos del 95\,\% por percentiles, con 2.000 remuestreos en desarrollo y 10.000 en prueba. Se remuestrearon personas inferidas completas con reposición, manteniendo el apareamiento entre modelos. Para seleccionar una variante en desarrollo, se exigió una mejora de al menos $0{,}005$ en AUC o MCC frente a A, con un intervalo que excluyera cero. En AUC, MCC y clDice, el límite inferior debía superar $-0{,}01$ \cite{proyecto}.
+
+\subsection{Preprocesamiento y realce}
+
+El campo de visión se detectó con Otsu sobre el logaritmo del brillo y una limpieza morfológica \cite{otsu}. Los mapas se calcularon a mitad de resolución para reducir el costo. En el TPI se compararon canales de color, escala de grises, CIELAB y componentes principales. Se eligió el canal verde corregido y se orientó el mapa para que las estructuras vasculares claras produjeran respuestas altas.
+
+En la extensión se aplica primero Wiener local en ventanas de $5\times5$ píxeles. La varianza del ruido se estima por imagen con una máscara de alta frecuencia y una mediana robusta, excluyendo el borde retiniano. El filtro aplica mayor suavizado donde la varianza local se acerca a la del ruido y conserva más detalle donde domina la estructura. Luego se estima el fondo lento con un suavizado gaussiano que tiene en cuenta el campo de visión. La corrección por división normaliza el contraste local frente a variaciones multiplicativas de iluminación. La versión 1 utilizaba una corrección por resta.
+
+El modelo final conserva 26 mapas clásicos. Se usa el verde corregido, el sombrero de copa y seis mapas por cada familia multiescala: detector de líneas, filtro adaptado, Gabor y Frangi. Los seis mapas de cada familia corresponden a cinco anchos nominales (2, 4, 8, 16 y 24 píxeles a resolución original) y una respuesta agregada. Los anchos se adaptan al diámetro del campo. El sombrero de copa realza estructuras mediante morfología, los filtros orientados describen contraste, perfil o frecuencia local, y Frangi utiliza la curvatura del hessiano. Cada mapa se estandariza por imagen dentro del campo de visión.
+
+\subsection{Segmentación}
+
+\textbf{Descriptores wavelet.}
+Se aplica la DT-CWT al verde corregido con el exterior del campo rellenado. La combinación de dos árboles de filtrado produce coeficientes complejos en seis subbandas direccionales por nivel \cite{selesnick}. La magnitud expresa la intensidad de la respuesta local de la imagen a una escala y orientación. Se interpolan los mapas a la grilla del realce, se estandarizan y se ordenan las seis magnitudes de mayor a menor en cada píxel y nivel. El orden conserva el perfil relativo de respuestas si se permutan las orientaciones. Se usan seis niveles, que aportan 36 características. En la representación final se descartó la fase a partir de los resultados de desarrollo.
+
+\textbf{Ajuste.}
+Para los modelos nuevos se muestrearon 3.000 píxeles de fondo y 3.000 de vaso por imagen de entrenamiento, con 1.000 píxeles por clase de grosor. Las métricas se calcularon sobre todos los píxeles válidos. Los dos modelos principales usan 62 características. La regresión logística con L1 (B$'$) transforma una combinación lineal de mapas mediante una función sigmoidea. La intensidad de la penalidad se seleccionó dentro del entrenamiento con validación por personas y la regla de un error estándar. Quedaron 19 coeficientes activos en el ajuste final. El Random Forest (E) usa 100 árboles completos. Cada árbol se ajusta con una muestra con reemplazo, y en cada nodo se sortea el subconjunto de variables candidatas \cite{breiman}. Para seleccionar su tamaño se comparó la raíz del número de características con su mitad y su doble, exigiendo una reducción relativa del error fuera de la bolsa de al menos 5\,\% para cambiar el valor inicial. Se usan 7 variables candidatas por nodo en E y 5 en C.
+
+\textbf{Máscara.}
+Se eligió un valor fijo que maximiza MCC sobre una muestra de entrenamiento ponderada. El mapa continuo se lleva a la grilla original y se umbraliza dentro del campo detectado. La salida final prescinde de la limpieza por componentes. La Figura~\ref{fig:flujo} muestra el procedimiento y la Tabla~\ref{tab:variantes} las variantes evaluadas.
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[
+  paso/.style={draw=black!60, rounded corners=2pt, fill=black!3,
+              align=center, text width=3.15cm, minimum height=0.9cm, font=\small},
+  ->, >=Latex, node distance=0.38cm]
+\node[paso] (foto) {Foto RGB\\$3504\times2336$};
+\node[paso,right=of foto] (campo) {Campo de visión\\y mitad de resolución};
+\node[paso,right=of campo] (verde) {Verde: Wiener y\\división por el fondo};
+\node[paso,right=of verde] (mapas) {26 mapas clásicos\\y 36 wavelet};
+\node[paso,below=of mapas] (modelo) {Random Forest o\\regresión logística L1};
+\node[paso,left=of modelo] (prob) {Puntuación a\\resolución original};
+\node[paso,left=of prob] (umbral) {Valor fijo dentro\\del campo detectado};
+\node[paso,left=of umbral] (mask) {Máscara de vasos};
+\draw (foto)--(campo); \draw (campo)--(verde); \draw (verde)--(mapas);
+\draw (mapas)--(modelo); \draw (modelo)--(prob); \draw (prob)--(umbral);
+\draw (umbral)--(mask);
+\end{tikzpicture}
+\caption{Algoritmo final para E y B$'$. Los 62 mapas se calculan a mitad de resolución. El valor fijo se ajusta en desarrollo para cada clasificador.}
+\label{fig:flujo}
+\end{figure}
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Variantes congeladas para la prueba.}
+\label{tab:variantes}
+\begin{tabularx}{\textwidth}{@{}l l Y r@{}}
+\toprule
+Modelo & Clasificador & Características & Umbral\\
+\midrule
+V1 & Regresión logística & 26 mapas clásicos con corrección por resta & 0,857\\
+A (V2) & Regresión logística L1 & 26 mapas clásicos, 13 activos & 0,859\\
+B$'$ & Regresión logística L1 & 26 mapas clásicos y 36 magnitudes ordenadas & 0,842\\
+C & Random Forest & 26 mapas clásicos & 0,840\\
+E & Random Forest & 26 mapas clásicos y 36 magnitudes ordenadas & 0,840\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Errores, medidas clínicas y robustez}
+
+El TPI caracterizó los errores por grosor, grupo y zona del fondo de ojo. También estudió la concordancia de la proporción de vasos, la longitud del esqueleto y la tortuosidad entre las máscaras automáticas y expertas. Evaluó recompresión JPEG, desenfoque y ruido. La extensión conserva estos antecedentes, compara las métricas de segmentación por grupo y revisa ejemplos de C y E. Además, en desarrollo se volvió a probar Wiener local con ruido simulado y una estimación de varianza por imagen. La prueba final utiliza las fotografías de HRF en su estado original. El estudio de robustez y la concordancia de descriptores no se repitieron en prueba para E.
+
+\subsection{Evaluación en el conjunto de prueba}
+
+Con las decisiones de desarrollo fijadas, se reestimaron E, B$'$ y C con las 30 imágenes de desarrollo. Se congelaron los pesos, preprocesamiento, partición, código y umbrales antes de correr la prueba. La etiqueta \href{\repo/tree/congelado-final}{\texttt{congelado-final}} apunta al commit \texttt{18cba5b}. Se evaluaron las cinco variantes en la misma corrida del cuaderno \texttt{99b}. Esta partición ya se había empleado en la prueba de V1, por lo que representa el segundo uso del conjunto reservado. Los resultados de la corrida no intervinieron en la elección de E.
+
+\subsection{Implementación}
+
+El código usa Python, NumPy, SciPy, scikit-image, scikit-learn y dtcwt. El \href{\repo}{repositorio} incluye la partición \texttt{data/split.csv}, el ajuste de modelos en \texttt{05x}, y los pesos y umbrales en \texttt{models/}. El \href{\repo/blob/evaluacion-final/notebooks/99b_prueba_final.ipynb}{cuaderno de prueba} contiene las salidas de la corrida. Para una fotografía nueva, \texttt{scripts/segmentar.py} genera la máscara con \texttt{--final E} o \texttt{--final B} (B$'$). El Anexo~\ref{anex:metodos} detalla el contenido de los archivos.
+
+
+\section{Resultados}
+\subsection{Decisiones en desarrollo}
+
+El verde corregido alcanzó AUC $0{,}942$ como mapa de intensidad. En la comparación original de segmentación, el detector de líneas solo obtuvo MCC $0{,}702$ y la combinación obtuvo $0{,}719$ con la misma regla de umbral por fracción fija. Los resultados de la textura y de los mapas de color adicionales no justificaron su incorporación. Estos ensayos dieron lugar a los 26 mapas de la versión 1.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Decisiones de desarrollo para la extensión.}
+\label{tab:desarrollo}
+\begin{tabularx}{\textwidth}{@{}p{3.4cm}Y@{}}
+\toprule
+Etapa & Evidencia y elección\\
+\midrule
+Fondo y Wiener & La división llevó el MCC de 0,7302 a 0,7509 en el ensayo de fondo. Wiener con ruido estimado sumó 0,064 de MCC con ruido gaussiano simulado de $\sigma=10$.\\
+Versión 2 liviana & La selección L1 y el retiro de pasos de bajo aporte redujeron de 28,5 a 13,4 s por imagen frente a la versión completa, con una diferencia de $-0{,}0019$ en MCC.\\
+Muestra, niveles y árboles & La muestra de 6.000 píxeles por imagen dio un MCC similar a la de 40.000. Se conservaron seis niveles. Pasar de 100 a 200 árboles sumó cerca de 0,0018 de AUC fuera de la bolsa.\\
+DT-CWT inicial & La fase aislada dio AUC medio 0,513. La variante del bosque con magnitud y fase perdió cerca de 0,010 de MCC frente a C.\\
+Magnitudes ordenadas & E ganó 0,0060 de AUC y 0,0092 de MCC frente a A. Frente a C, E sumó 0,0037 de MCC y 2,6 puntos porcentuales de sensibilidad en vasos finos.\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Los ensayos incluyeron histéresis, relleno de exudados, apertura por reconstrucción, borde asimétrico, simetría de fase, B-COSFIRE, aperturas por caminos y mapas del hessiano. Los pasos adicionales quedaron fuera de la versión liviana por su relación entre mejora y costo. La regla inicial de selección favorecía a C por velocidad, dado el margen de no inferioridad. El grupo eligió E antes de abrir prueba para incorporar los descriptores nuevos y por la mejora observada en las medidas principales. Se mantuvo C como control. El desvío y la actualización del diseño están documentados en el Anexo~\ref{anex:desvios}.
+
+\subsection{Evaluación en el conjunto de prueba}
+
+Sobre las 15 imágenes de prueba, E obtuvo el mayor AUC ($0{,}9756$), MCC ($0{,}7537$) y clDice ($0{,}7632$). También alcanzó la mayor sensibilidad de línea central en vasos finos (47,24\,\%). B$'$ obtuvo la mayor sensibilidad global por píxel (77,50\,\%) y C la mayor precisión (79,56\,\%). La versión 1 reprodujo el AUC y el MCC históricos a cuatro decimales.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Medias de las métricas en las 15 imágenes de prueba.}
+\label{tab:prueba}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrrr@{}}
+\toprule
+Modelo & AUC & MCC & clDice & Sens. & Espec. & Precisión & Sens. finos\\
+\midrule
+V1 & 0,9655 & 0,7287 & 0,7384 & 0,7590 & 0,9755 & 0,7513 & 40,77\,\%\\
+A & 0,9692 & 0,7466 & 0,7489 & 0,7608 & 0,9793 & 0,7813 & 35,58\,\%\\
+B$'$ & 0,9692 & 0,7465 & 0,7520 & 0,7750 & 0,9772 & 0,7677 & 38,27\,\%\\
+C & 0,9743 & 0,7497 & 0,7568 & 0,7508 & 0,9816 & 0,7956 & 46,22\,\%\\
+E & \textbf{0,9756} & \textbf{0,7537} & \textbf{0,7632} & 0,7630 & 0,9807 & 0,7909 & \textbf{47,24\,\%}\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Diferencias apareadas de E frente a las referencias, con IC del 95\,\%. La sensibilidad en finos se expresa en puntos porcentuales (pp).}
+\label{tab:apareadas}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrr@{}}
+\toprule
+Comparación & AUC [IC] & MCC [IC] & Sens. finos (pp) [IC]\\
+\midrule
+E $-$ A & $+0{,}0063\ [0{,}0044;\,0{,}0087]$ & $+0{,}0070\ [0{,}0031;\,0{,}0116]$ & $+11{,}66\ [8{,}40;\,14{,}82]$\\
+E $-$ C & $+0{,}0013\ [0{,}0009;\,0{,}0016]$ & $+0{,}0039\ [0{,}0024;\,0{,}0055]$ & $+1{,}02\ [0{,}65;\,1{,}45]$\\
+E $-$ B$'$ & $+0{,}0064\ [0{,}0045;\,0{,}0087]$ & $+0{,}0071\ [0{,}0011;\,0{,}0131]$ & $+8{,}97\ [5{,}83;\,11{,}96]$\\
+E $-$ V1 & $+0{,}0101\ [0{,}0072;\,0{,}0137]$ & $+0{,}0250\ [0{,}0174;\,0{,}0348]$ & $+6{,}47\ [2{,}26;\,10{,}19]$\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+Los incrementos de AUC y MCC de E frente a A superaron $0{,}005$ en las estimaciones puntuales. Los intervalos excluyeron cero y sus límites inferiores quedaron por debajo de ese tamaño de efecto. Agregar wavelets al Random Forest (E frente a C) sumó $0{,}0039$ de MCC y $0{,}0064$ de clDice, con una caída de 0,47 puntos de precisión (IC del 95\,\% de $-0{,}72$ a $-0{,}25$). Al cambiar el clasificador con las mismas características (E frente a B$'$), el bosque mejoró el MCC y los vasos finos, aun con 1,20 puntos menos de sensibilidad global y 2,32 puntos más de precisión. En la corrida concurrente, E tardó 30,5 s por imagen y C, 19,5 s.
+
+\section{Discusión}
+
+La comparación E frente a C indica que ordenar las magnitudes de la DT-CWT aportó información adicional dentro de la familia Random Forest. El efecto fue menor que el observado al pasar de la regresión logística al bosque con las mismas características. Los filtros clásicos ya describen forma, escala y orientación, de modo que parte de las respuestas de la DT-CWT puede ser redundante. Las magnitudes ordenadas conservan el patrón relativo de actividad direccional, una representación que el bosque puede combinar con el resto del realce.
+
+La pérdida de precisión frente a C indica que una parte de los píxeles adicionales marcados por E pertenece al fondo. En los ejemplos de desarrollo de la Figura~\ref{fig:errores}, varios de estos píxeles aparecen cerca del borde de vasos verdaderos. Las ventanas se seleccionaron por su alta discrepancia entre C y E, por lo que ilustran tipos de error. Los resultados sobre imágenes completas se informan en las Tablas~\ref{tab:prueba} y~\ref{tab:apareadas}.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=.96\textwidth]{comparacion-bosques.png}
+\caption{Ejemplos de desarrollo del cuaderno 05w. De izquierda a derecha: imagen y región seleccionada, ampliación, máscara manual y errores de C y E. Verde: vaso detectado. Rojo: vaso omitido. Azul: fondo marcado como vaso. Imágenes HRF \cite{budai}.}
+\label{fig:errores}
+\end{figure}
+
+En los tres grupos, E aumentó el MCC medio frente a A. Retinopatía presentó los valores más bajos (E: $0{,}6870$), seguida de glaucoma ($0{,}7503$) y sanos ($0{,}8237$). Con cinco imágenes por grupo, los resultados por diagnóstico son descriptivos. El grosor marcado en las anotaciones puede afectar el MCC y la interpretación de los errores de contorno.
+
+El conjunto de prueba contiene 10 grupos de persona inferidos y se reutilizó después de la primera evaluación de V1. Además, las decisiones de desarrollo se tomaron sobre las mismas 30 imágenes en varias rondas. El congelamiento permite reproducir el comparativo bajo este protocolo de HRF. Para juzgar generalización a otras cámaras e imágenes se necesita una base externa. La evaluación final de E se limitó a segmentación sobre las imágenes disponibles. La robustez de E ante degradaciones y la utilidad de sus descriptores vasculares para mediciones clínicas requieren pruebas específicas.
+
+\section{Conclusiones}
+
+Se cumplió el objetivo de mínima mediante un algoritmo reproducible de segmentación y la comparación de una regresión logística L1 con Random Forest. Ambos modelos usan los mismos 26 mapas de realce y 36 características wavelet. El procedimiento genera la máscara vascular a resolución original a partir de una fotografía RGB.
+
+En la prueba congelada, E superó a la versión 2 en AUC y MCC. Frente a C, que usa Random Forest con los 26 mapas clásicos, las wavelets sumaron $0{,}0039$ de MCC y 1,02 puntos porcentuales de sensibilidad en vasos finos, con una leve caída de precisión. Con las 62 características compartidas, el cambio de regresión logística a Random Forest aportó una mejora mayor. Frente a la versión 2, la sensibilidad de línea central en vasos finos pasó de 35,58\,\% a 47,24\,\%.
+
+Como continuación se propone aplicar la versión congelada a otra base con máscaras manuales, medir discontinuidades y errores de ancho por separado, y verificar si el mejor desempeño de segmentación se traslada a estimaciones de longitud, densidad o tortuosidad más concordantes con la referencia.
+
+\clearpage
+\addcontentsline{toc}{section}{Referencias}
+\begin{thebibliography}{10}
+\bibitem{budai} A. Budai, R. Bock, A. Maier, J. Hornegger y G. Michelson. Robust vessel segmentation in fundus images. \emph{International Journal of Biomedical Imaging}, 2013, 154860. \href{https://doi.org/10.1155/2013/154860}{DOI: 10.1155/2013/154860}.
+\bibitem{qin} Q. Qin y Y. Chen. A review of retinal vessel segmentation for fundus image analysis. \emph{Engineering Applications of Artificial Intelligence}, 128, 107454, 2024. \href{https://doi.org/10.1016/j.engappai.2023.107454}{DOI: 10.1016/j.engappai.2023.107454}.
+\bibitem{chaudhuri} S. Chaudhuri, S. Chatterjee, N. Katz, M. Nelson y M. Goldbaum. Detection of blood vessels in retinal images using two-dimensional matched filters. \emph{IEEE Transactions on Medical Imaging}, 8(3), 263--269, 1989. \href{https://doi.org/10.1109/42.34715}{DOI: 10.1109/42.34715}.
+\bibitem{ricci} E. Ricci y R. Perfetti. Retinal blood vessel segmentation using line operators and support vector classification. \emph{IEEE Transactions on Medical Imaging}, 26(10), 1357--1365, 2007. \href{https://doi.org/10.1109/TMI.2007.898551}{DOI: 10.1109/TMI.2007.898551}.
+\bibitem{frangi} A. F. Frangi, W. J. Niessen, K. L. Vincken y M. A. Viergever. Multiscale vessel enhancement filtering. En \emph{MICCAI}, 130--137, 1998. \href{https://doi.org/10.1007/BFb0056195}{DOI: 10.1007/BFb0056195}.
+\bibitem{sadegh} R. Sadeghzadeh, M. Berks, S. Astley y C. Taylor. Detection of retinal blood vessels using complex wavelet transforms and random forest classification. \emph{Medical Image Understanding and Analysis}, 127--132, 2010. \href{https://doi.org/10.5244/M.14.19}{DOI: 10.5244/M.14.19}.
+\bibitem{zhang} J. Zhang, Y. Chen, E. Bekkers, M. Wang, B. Dashtbozorg y B. M. ter Haar Romeny. Retinal vessel delineation using a brain-inspired wavelet transform and random forest. \emph{Pattern Recognition}, 69, 107--123, 2017. \href{https://doi.org/10.1016/j.patcog.2017.04.008}{DOI: 10.1016/j.patcog.2017.04.008}.
+\bibitem{yue} K. Yue, B. Zou, Z. Chen y Q. Liu. Retinal vessel segmentation using dense U-net with multiscale inputs. \emph{Journal of Medical Imaging}, 6(3), 034004, 2019. \href{https://doi.org/10.1117/1.JMI.6.3.034004}{DOI: 10.1117/1.JMI.6.3.034004}.
+\bibitem{bansal} A. Bansal et al. Retinal vessel segmentation: a comprehensive review from classical methods to deep learning advances (1982--2025). \emph{Advanced Intelligent Systems}, 2026. \href{https://doi.org/10.1002/aisy.202501279}{DOI: 10.1002/aisy.202501279}.
+\bibitem{shit} S. Shit et al. clDice: a novel topology-preserving loss function for tubular structure segmentation. \emph{IEEE/CVF CVPR}, 2021. \href{https://doi.org/10.1109/CVPR46437.2021.01629}{DOI: 10.1109/CVPR46437.2021.01629}.
+\bibitem{proyecto} A. Frate, K. Tenca y L. Weizman. Trabajo final de Imágenes, Grupo 8, ITBA, 2026. \href{\repo/blob/congelado-final/docs/plan_final.md}{Plan de evaluación} y \href{\repo/blob/evaluacion-final/notebooks/99b_prueba_final.ipynb}{cuaderno de la prueba congelada}.
+\bibitem{otsu} N. Otsu. A threshold selection method from gray-level histograms. \emph{IEEE Transactions on Systems, Man, and Cybernetics}, 9(1), 62--66, 1979. \href{https://doi.org/10.1109/TSMC.1979.4310076}{DOI: 10.1109/TSMC.1979.4310076}.
+\bibitem{selesnick} I. W. Selesnick, R. G. Baraniuk y N. G. Kingsbury. The dual-tree complex wavelet transform. \emph{IEEE Signal Processing Magazine}, 22(6), 123--151, 2005. \href{https://doi.org/10.1109/MSP.2005.1550194}{DOI: 10.1109/MSP.2005.1550194}.
+\bibitem{breiman} L. Breiman. Random forests. \emph{Machine Learning}, 45, 5--32, 2001. \href{https://doi.org/10.1023/A:1010933404324}{DOI: 10.1023/A:1010933404324}.
+\end{thebibliography}
+
+\clearpage
+\appendix
+\section{Anexo}
+\subsection{Desvíos declarados}
+\label{anex:desvios}
+
+\begin{itemize}
+\setlength{\itemsep}{1pt}
+\item El criterio para el número de árboles se cambió de MCC a AUC fuera de la bolsa antes de ver esa comparación. Se fijaron 100 árboles.
+\item La primera comparación incluyó magnitud y fase. Las variantes E y B$'$ con magnitudes ordenadas se definieron después de observar los resultados de desarrollo, antes de acceder a prueba. La corrida final comparó E, B$'$, C, A y V1.
+\item La regla inicial favorecía a C por tiempo (27,7 s frente a 34,1 s para E en desarrollo). Se eligió E antes de la prueba por su desempeño y por incorporar la técnica wavelet. Se mantuvo C para estimar el aporte de los descriptores.
+\item Se reutilizaron las imágenes de prueba de V1. Las decisiones de la extensión se cerraron con desarrollo. El cuaderno \texttt{99b} conserva los resultados de la corrida congelada \cite{proyecto}.
+\end{itemize}
+
+\section{Detalles de métodos y resultados}
+\label{anex:metodos}
+
+\textbf{Medidas.} Con verdaderos positivos y negativos ($VP$, $VN$), falsos positivos y negativos ($FP$, $FN$) y las proporciones de línea central $P_c$ y $S_c$, las medidas se calculan como:
+\[
+  \mathrm{MCC}=\frac{VP\,VN-FP\,FN}{\sqrt{(VP+FP)(VP+FN)(VN+FP)(VN+FN)}},
+  \qquad
+  \mathrm{clDice}=\frac{2P_cS_c}{P_c+S_c}.
+\]
+La precisión global usa $VP/(VP+FP)$, la sensibilidad $VP/(VP+FN)$ y la especificidad $VN/(VN+FP)$. Para los vasos finos se cuenta la fracción de puntos finos de la línea central manual dentro de la máscara predicha.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Medias descriptivas por grupo en prueba para A y E.}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+Grupo & MCC A & MCC E & Sens. finos A & Sens. finos E\\
+\midrule
+Sanos & 0,8202 & 0,8237 & 36,99\,\% & 54,34\,\%\\
+Retinopatía diabética & 0,6752 & 0,6870 & 35,97\,\% & 43,06\,\%\\
+Glaucoma & 0,7444 & 0,7503 & 33,77\,\% & 44,32\,\%\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Archivos Python principales y su contenido.}
+\begin{tabularx}{\textwidth}{@{}p{7.2cm}Y@{}}
+\toprule
+Archivo & Contenido\\
+\midrule
+\texttt{scripts/download\_data.py}, \texttt{scripts/make\_split.py} & Descarga HRF y prepara la partición original.\\
+\texttt{src/config.py}, \texttt{src/data.py}, \texttt{src/split.py} & Configuración, carga y partición.\\
+\texttt{src/color.py}, \texttt{src/fov.py}, \texttt{src/preprocess.py} & Color, campo de visión, Wiener y corrección de fondo.\\
+\texttt{src/enhance.py}, \texttt{src/vessels.py} & Realce, DT-CWT, esqueletos y grosores.\\
+\texttt{src/pipeline.py}, \texttt{src/final.py}, \texttt{src/segment.py} & Muestreo, ajuste, inferencia y umbral.\\
+\texttt{src/metrics.py}, \texttt{src/stats.py}, \texttt{src/evaluation.py} & Métricas, intervalos y utilidades de validación.\\
+\texttt{src/clinical.py}, \texttt{src/degrade.py}, \texttt{src/restoration.py} & Descriptores, perturbaciones y restauración del TPI.\\
+\texttt{scripts/segmentar.py} & Inferencia sobre una fotografía nueva.\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Cuadernos del repositorio.}
+\begin{tabularx}{\textwidth}{@{}p{5.4cm}Y@{}}
+\toprule
+Cuadernos & Contenido\\
+\midrule
+\texttt{01} a \texttt{04}, con subetapas & Datos, campo, grosor, color, acondicionamiento y realce.\\
+\texttt{05}, \texttt{05a} a \texttt{05f} & Segmentación original, filtros, umbrales y vasos finos.\\
+\texttt{05g} a \texttt{05o} & Normalización, Wiener, lesiones, filtros adicionales y versión 2.\\
+\texttt{05p} a \texttt{05r} & Tamaño muestral, niveles wavelet y número de árboles.\\
+\texttt{05s} a \texttt{05v} & Comparaciones con DT-CWT y elección de las magnitudes.\\
+\texttt{05w} y \texttt{05x} & Ejemplos en desarrollo y ajuste final de los modelos.\\
+\texttt{06}, \texttt{07a}, \texttt{07b} y \texttt{08} & Errores, descriptores y robustez en el TPI.\\
+\texttt{99\_prueba}, \texttt{99b\_prueba\_final} & Primera evaluación y prueba final congelada.\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\end{document}

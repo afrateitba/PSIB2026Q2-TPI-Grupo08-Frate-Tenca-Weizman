@@ -1,0 +1,10 @@
+Informe final de Imágenes - PSIB 2026Q2, grupo 8
+
+Overleaf
+1. Crear un proyecto con «Upload Project» y seleccionar este ZIP.
+2. Seleccionar XeLaTeX como compilador en los ajustes.
+3. Compilar main.tex. El archivo usa las imágenes de la carpeta figuras.
+
+Compilación local
+Ejecutar latexmk -xelatex main.tex desde la carpeta del proyecto.
+Si Times New Roman no está instalada, se utiliza una fuente serif compatible.
