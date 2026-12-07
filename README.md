@@ -11,6 +11,7 @@ Integrantes: Augusto Frate, Karolina Tenca, Leah Weizman.
 - [Proyecto LaTeX](entrega/informe-latex/) con `main.tex` y figuras. Se compila con XeLaTeX.
 - [Cuaderno de la prueba final](notebooks/99b_prueba_final.ipynb) con las salidas de la corrida.
 - [Resultados y entorno de la corrida](entrega/resultados/) y [plan de evaluación](docs/plan_final.md).
+- [Diferencias apareadas e intervalos de confianza](entrega/resultados/diferencias_apareadas.csv) y [versiones y semilla de la corrida](entrega/resultados/corrida.json).
 
 El Random Forest con wavelets (E) obtuvo AUC **0,9756**, MCC **0,7537** y **47,24 %** de sensibilidad de línea central en vasos finos. Se comparó con B′, C y las dos versiones anteriores en las mismas 15 imágenes de prueba de HRF. El [tag `congelado-final`](https://github.com/afrateitba/PSIB2026Q2-TPI-Grupo08-Frate-Tenca-Weizman/tree/congelado-final) identifica el commit exacto usado para correr la evaluación. El cuaderno de arriba incluye las salidas ya calculadas.
 
